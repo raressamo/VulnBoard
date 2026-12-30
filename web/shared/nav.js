@@ -1,3 +1,6 @@
+import { apiFetch } from './api.js';
+import { currentUser } from './session.js';
+
 const LINKS = [{ href: '/', label: 'Acasă' }];
 const GUEST_LINKS = [{ href: '/login', label: 'Autentificare' }, { href: '/register', label: 'Cont nou' }];
 
@@ -18,13 +21,32 @@ function createLink({ href, label }) {
   return link;
 }
 
-function createNav() {
+function createLogoutButton() {
+  const button = createElement('button', 'btn btn-outline-light btn-sm', 'Deconectare');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' });
+      location.assign('/');
+    } catch {
+      button.disabled = false;
+      button.textContent = 'Încearcă din nou';
+    }
+  });
+  return button;
+}
+
+function createAccountItems(user) {
+  if(!user) return GUEST_LINKS.map(createLink);
+  return [createElement('span', 'navbar-text text-truncate', user.name), createLogoutButton()];
+}
+
+function createNav(account) {
   const brand = createElement('a', 'navbar-brand', 'VulnBoard');
   brand.href = '/';
   const links = createElement('div', 'navbar-nav me-auto');
   links.append(...LINKS.map(createLink));
-  const account = createElement('div', 'navbar-nav');
-  account.append(...GUEST_LINKS.map(createLink));
 
   const container = createElement('div', 'container flex-wrap');
   container.append(brand, links, account);
@@ -34,4 +56,17 @@ function createNav() {
   return nav;
 }
 
-document.querySelector('#site-header').append(createNav());
+async function showAccount(account) {
+  try {
+    account.append(...createAccountItems(await currentUser()));
+  } catch {
+    account.append(createElement('span', 'navbar-text', 'Cont indisponibil'));
+  }
+}
+
+const account = createElement('div', 'navbar-nav account-nav');
+document.querySelector('#site-header').append(createNav(account));
+showAccount(account);
+addEventListener('pageshow', event => {
+  if(event.persisted) location.reload();
+});

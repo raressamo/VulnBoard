@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/raressamo/VulnBoard/internal/contracts"
 )
 
 const minNameLength = 2
@@ -83,6 +85,13 @@ func checkPassword(password string) string {
 	}
 	if strings.ContainsRune(password, 0) {
 		return "Parola conține caractere nepermise."
+	}
+	return ""
+}
+
+func checkRole(role string) string {
+	if role != contracts.RoleMember && role != contracts.RoleAdmin {
+		return "Rolul trebuie să fie member sau admin."
 	}
 	return ""
 }

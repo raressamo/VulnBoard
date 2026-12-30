@@ -1,6 +1,6 @@
 import { apiFetch } from '../shared/api.js';
 import { handleForm } from '../shared/form.js';
-import { nextPage } from './redirect.js';
+import { nextPage, skipIfLoggedIn } from './redirect.js';
 import { validateLogin } from './validation.js';
 
 async function submit({ email, password }) {
@@ -11,3 +11,4 @@ async function submit({ email, password }) {
 handleForm(document.querySelector('#login-form'), { validate: validateLogin, submit });
 document.querySelector('#register-link').search = location.search;
 document.querySelector('#created-message').hidden = !new URLSearchParams(location.search).has('created');
+skipIfLoggedIn();

@@ -34,15 +34,31 @@ func (m *memoryStore) create(ctx context.Context, user *User) error {
 }
 
 func (m *memoryStore) findByEmail(_ context.Context, email string) (User, error) {
+	return m.find(func(user User) bool { return user.Email == email })
+}
+
+func (m *memoryStore) findByID(_ context.Context, id int64) (User, error) {
+	return m.find(func(user User) bool { return user.ID == id })
+}
+
+func (m *memoryStore) find(matches func(User) bool) (User, error) {
 	if m.err != nil {
 		return User{}, m.err
 	}
 	for _, user := range m.users {
-		if user.Email == email {
+		if matches(user) {
 			return user, nil
 		}
 	}
 	return User{}, contracts.ErrNotFound
+}
+
+func (m *memoryStore) updateRole(ctx context.Context, id int64, role string) (User, error) {
+	if _, err := m.findByID(ctx, id); err != nil {
+		return User{}, err
+	}
+	m.users[id-1].Role = role
+	return m.users[id-1], nil
 }
 
 func newTestService() (*service, *memoryStore) {

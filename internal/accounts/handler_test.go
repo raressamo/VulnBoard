@@ -18,8 +18,13 @@ const anaLogin = `{"email":"ana@example.com","password":"parola-buna"}`
 func newTestRouter() http.Handler {
 	gin.SetMode(gin.TestMode)
 	s, _ := newTestService()
+	return newRouterFor(s)
+}
+
+func newRouterFor(s *service) http.Handler {
 	router := gin.New()
-	registerAPI(router.Group("/api"), newHandler(s, config.Config{JWTTTL: time.Hour, CookieSecure: true}))
+	h := newHandler(s, config.Config{JWTTTL: time.Hour, CookieSecure: true})
+	registerAPI(router.Group("/"), router.Group("/api", identify(s)), h)
 	return router
 }
 

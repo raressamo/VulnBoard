@@ -1,5 +1,6 @@
 import { apiFetch } from '../shared/api.js';
 import { handleForm } from '../shared/form.js';
+import { skipIfLoggedIn } from './redirect.js';
 import { validateRegister } from './validation.js';
 
 async function submit({ name, email, password }) {
@@ -16,3 +17,4 @@ async function submit({ name, email, password }) {
 
 handleForm(document.querySelector('#register-form'), { validate: validateRegister, submit });
 document.querySelector('#login-link').search = location.search;
+skipIfLoggedIn();

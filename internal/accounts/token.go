@@ -26,3 +26,17 @@ func (t *tokenIssuer) issue(userID int64) (string, error) {
 	}
 	return token, nil
 }
+
+func (t *tokenIssuer) verify(token string) (int64, error) {
+	var claims jwt.RegisteredClaims
+	key := func(*jwt.Token) (any, error) { return t.secret, nil }
+	methods := jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()})
+	if _, err := jwt.ParseWithClaims(token, &claims, key, methods, jwt.WithExpirationRequired()); err != nil {
+		return 0, fmt.Errorf("verify token: %w", err)
+	}
+	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("read token subject: %w", err)
+	}
+	return userID, nil
+}
