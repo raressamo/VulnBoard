@@ -11,6 +11,10 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
+type roleRequest struct {
+	Role string `json:"role"`
+}
+
 type accountResponse struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`

@@ -1,6 +1,8 @@
 package accounts
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
 	"github.com/raressamo/VulnBoard/internal/config"
 	"github.com/raressamo/VulnBoard/internal/contracts"
@@ -8,9 +10,28 @@ import (
 	"gorm.io/gorm"
 )
 
-// TODO: citește JWT-ul din cookie și apelează contracts.SetActor.
 func Identify(db *gorm.DB, cfg config.Config) gin.HandlerFunc {
-	return func(c *gin.Context) {}
+	return identify(newService(db, cfg))
+}
+
+func identify(s *service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		requireCSRF(c)
+		token, err := c.Cookie(sessionCookie)
+		if c.IsAborted() || err != nil {
+			return
+		}
+		user, err := s.authenticate(c.Request.Context(), token)
+		if errors.Is(err, errInvalidSession) {
+			return
+		}
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		contracts.SetActor(c, contracts.Actor{UserID: user.ID, Role: user.Role})
+	}
 }
 
 func RequireMember(c *gin.Context) {
@@ -20,11 +41,8 @@ func RequireMember(c *gin.Context) {
 }
 
 func RequireAdmin(c *gin.Context) {
-	actor, ok := contracts.CurrentActor(c)
-	switch {
-	case !ok:
-		httpx.Fail(c, httpx.Unauthorized("Trebuie să te autentifici."))
-	case actor.Role != contracts.RoleAdmin:
+	RequireMember(c)
+	if actor, ok := contracts.CurrentActor(c); ok && actor.Role != contracts.RoleAdmin {
 		httpx.Fail(c, httpx.Forbidden("Nu ai acces la această resursă."))
 	}
 }

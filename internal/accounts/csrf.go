@@ -22,6 +22,9 @@ func (h *handler) csrfToken(c *gin.Context) {
 }
 
 func requireCSRF(c *gin.Context) {
+	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+		return
+	}
 	expected, _ := c.Cookie(csrfCookie)
 	received := c.GetHeader(csrfHeader)
 	if expected == "" || subtle.ConstantTimeCompare([]byte(expected), []byte(received)) != 1 {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/raressamo/VulnBoard/internal/config"
+	"github.com/raressamo/VulnBoard/internal/contracts"
 	"github.com/raressamo/VulnBoard/internal/httpx"
 )
 
@@ -60,6 +61,34 @@ func (h *handler) login(c *gin.Context) {
 func (h *handler) logout(c *gin.Context) {
 	h.setCookie(c, sessionCookie, "", -1)
 	c.Status(http.StatusNoContent)
+}
+
+func (h *handler) me(c *gin.Context) {
+	actor, _ := contracts.CurrentActor(c)
+	user, err := h.service.account(c.Request.Context(), actor.UserID)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.Data(c, http.StatusOK, newAccountResponse(user))
+}
+
+func (h *handler) changeRole(c *gin.Context) {
+	id, err := httpx.ID(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var request roleRequest
+	if !bindJSON(c, &request) {
+		return
+	}
+	user, err := h.service.changeRole(c.Request.Context(), id, request.Role)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.Data(c, http.StatusOK, newAccountResponse(user))
 }
 
 func (h *handler) setCookie(c *gin.Context, name, value string, maxAge int) {

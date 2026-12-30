@@ -14,10 +14,14 @@ import (
 const unknownUserHash = "$2a$10$brgeGp6ptHO0WUxidWqvF.P1UnyETSz0zVDYeQdcaei8DFovqpgkq"
 
 var errEmailTaken = errors.New("email taken")
+var errInvalidSession = errors.New("invalid session")
+var errLastAdmin = errors.New("last admin")
 
 type userStore interface {
 	create(ctx context.Context, user *User) error
 	findByEmail(ctx context.Context, email string) (User, error)
+	findByID(ctx context.Context, id int64) (User, error)
+	updateRole(ctx context.Context, id int64, role string) (User, error)
 }
 
 type service struct {
@@ -73,6 +77,33 @@ func (s *service) findForLogin(ctx context.Context, email string) (User, error) 
 	user, err := s.users.findByEmail(ctx, email)
 	if errors.Is(err, contracts.ErrNotFound) {
 		return unknown, nil
+	}
+	return user, err
+}
+
+func (s *service) authenticate(ctx context.Context, token string) (User, error) {
+	userID, err := s.tokens.verify(token)
+	if err != nil {
+		return User{}, errInvalidSession
+	}
+	user, err := s.users.findByID(ctx, userID)
+	if errors.Is(err, contracts.ErrNotFound) {
+		return User{}, errInvalidSession
+	}
+	return user, err
+}
+
+func (s *service) account(ctx context.Context, id int64) (User, error) {
+	return s.users.findByID(ctx, id)
+}
+
+func (s *service) changeRole(ctx context.Context, id int64, role string) (User, error) {
+	if message := checkRole(role); message != "" {
+		return User{}, httpx.InvalidFields(map[string]string{"role": message})
+	}
+	user, err := s.users.updateRole(ctx, id, role)
+	if errors.Is(err, errLastAdmin) {
+		return User{}, httpx.Conflict("LAST_ADMIN", "Trebuie să rămână cel puțin un administrator.")
 	}
 	return user, err
 }

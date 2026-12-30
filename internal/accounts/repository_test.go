@@ -24,6 +24,35 @@ func openTransaction(t *testing.T) *gorm.DB {
 	return transaction
 }
 
+func TestUpdateRole(t *testing.T) {
+	db := openTransaction(t)
+	users := &repository{db: db}
+	if err := db.Exec("UPDATE users SET role = 'member'").Error; err != nil {
+		t.Fatal(err)
+	}
+	first := User{Name: "Unu", Email: "unu@repository.test", PasswordHash: "hash", Role: contracts.RoleAdmin}
+	second := User{Name: "Doi", Email: "doi@repository.test", PasswordHash: "hash", Role: contracts.RoleMember}
+	if err := errors.Join(users.create(t.Context(), &first), users.create(t.Context(), &second)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := users.updateRole(t.Context(), first.ID, contracts.RoleMember); !errors.Is(err, errLastAdmin) {
+		t.Errorf("last admin: got %v", err)
+	}
+	if _, err := users.updateRole(t.Context(), second.ID, contracts.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.updateRole(t.Context(), first.ID, contracts.RoleMember); err != nil {
+		t.Errorf("one of two admins: got %v", err)
+	}
+	if user, err := users.findByID(t.Context(), first.ID); err != nil || user.Role != contracts.RoleMember {
+		t.Errorf("got %+v, %v", user, err)
+	}
+	if _, err := users.updateRole(t.Context(), 0, contracts.RoleAdmin); !errors.Is(err, contracts.ErrNotFound) {
+		t.Errorf("unknown user: got %v", err)
+	}
+}
+
 func TestRepository(t *testing.T) {
 	users := &repository{db: openTransaction(t)}
 	created := User{Name: "Test", Email: "repository@vulnboard.test", PasswordHash: "hash", Role: contracts.RoleMember}
